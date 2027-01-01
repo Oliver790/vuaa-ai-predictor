@@ -86,11 +86,18 @@ def nacitaj_a_natrenuj():
             'vahy': dict(zip(vstupy, xgb.feature_importances_))
         }
 
-    historia_vuaa = data['VUAA'].dropna().tail(90)
-    return vysledky, dnes, historia_vuaa
+    # Presný výpočet ročného maxima a korekcie priamo pre VUAA v EUR
+    vuaa_vsetko = data['VUAA'].dropna()
+    aktualne_vuaa = float(vuaa_vsetko.iloc[-1])
+    max_vuaa_rok = float(vuaa_vsetko.tail(252).max())
+    korekcia_vuaa_eur = ((aktualne_vuaa - max_vuaa_rok) / max_vuaa_rok) * 100
+    posledny_datum_trhu = vuaa_vsetko.index[-1].strftime('%d.%m.%Y')
+    historia_vuaa = vuaa_vsetko.tail(90)
+
+    return vysledky, dnes, historia_vuaa, max_vuaa_rok, korekcia_vuaa_eur, posledny_datum_trhu
 
 with st.spinner("🤖 AI sťahuje živé dáta z burzy a trénuje modely..."):
-    vysledky, dnes, historia_vuaa = nacitaj_a_natrenuj()
+    vysledky, dnes, historia_vuaa, max_vuaa_rok, korekcia_vuaa_eur, posledny_datum_trhu = nacitaj_a_natrenuj()
 
 aktualne_vuaa = float(historia_vuaa.iloc[-1])
 
@@ -100,10 +107,10 @@ zadana_cena = st.sidebar.number_input("Tvoja / Vstupná cena VUAA (€):", min_v
 vybrany_horizont = st.sidebar.selectbox("Časový horizont analýzy:", list(vysledky.keys()), index=1)
 
 # --- HORNÉ METRIKY (MAKRO STAV SVETA) ---
-st.subheader("🌍 Aktuálny makroekonomický pulz trhu")
+st.subheader(f"🌍 Aktuálny makroekonomický pulz trhu (Dáta k: {posledny_datum_trhu})")
 col1, col2, col3, col4 = st.columns(4)
-col1.metric("Aktuálna cena VUAA", f"{aktualne_vuaa:.2f} €")
-col2.metric("Korekcia z maxima", f"{float(dnes['Korekcia_pct'].values[0])*100:.2f} %")
+col1.metric("Aktuálna cena VUAA", f"{aktualne_vuaa:.2f} €", f"Ročné max: {max_vuaa_rok:.2f} €")
+col2.metric("Korekcia VUAA (EUR)", f"{korekcia_vuaa_eur:.2f} %", f"S&P 500 (USD): {float(dnes['Korekcia_pct'].values[0])*100:.2f} %")
 col3.metric("Index strachu (VIX)", f"{float(dnes['VIX'].values[0]):.1f}")
 col4.metric("10Y Úrokové sadzby", f"{float(dnes['Uroky'].values[0]):.2f} %")
 
